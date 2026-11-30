@@ -7,6 +7,50 @@ const PrintManager = {
 
   currentInvoice: null,
 
+  // ============================================================
+  // TICKET DE 80 mm (avisos, instalaciones, etiqueta de reparaciones)
+  // ============================================================
+  TICKET80_CSS:
+    ".t80{font-family:'Courier New',Courier,monospace;color:#000;width:100%;max-width:72mm;margin:0 auto;font-size:10pt;line-height:1.35;text-align:left}" +
+    ".t80 *{box-sizing:border-box}" +
+    ".t80 .t-co{text-align:center;font-size:8.5pt}" +
+    ".t80 .t-title{text-align:center;font-size:13pt;font-weight:bold;letter-spacing:1px;margin-top:2pt}" +
+    ".t80 .t-ref{text-align:center;font-size:9pt;margin:2pt 0}" +
+    ".t80 .t-hr{border:none;border-top:1px dashed #000;margin:5pt 0}" +
+    ".t80 .t-lbl{font-size:8pt;text-transform:uppercase}" +
+    ".t80 .t-big{font-size:13pt;font-weight:bold;word-break:break-word}" +
+    ".t80 .t-txt{white-space:pre-wrap;word-break:break-word}" +
+    ".t80 .t-row{display:flex;justify-content:space-between;gap:6pt}" +
+    ".t80 .t-row strong{text-align:right}" +
+    ".t80 .t-cut{text-align:center;font-size:8pt;margin-top:8pt}",
+
+  // Referencia corta y estable derivada del id del registro (p. ej. A-VHQBR)
+  shortRef(prefix, id) {
+    id = String(id || '');
+    return id ? prefix + '-' + id.slice(-5).toUpperCase() : prefix + '-?????';
+  },
+
+  // Imprime un HTML ya preparado en papel continuo de 80 mm
+  printTicket80(html) {
+    var area = document.getElementById('print-area');
+    if (!area) return;
+    area.innerHTML = html;
+    area.style.cssText = "font-family:'Courier New',Courier,monospace;color:#000;background:#fff;width:100%;";
+    // El tamano de pagina por defecto (print.css) es de 58 mm: se sustituye mientras se imprime
+    var pageStyle = document.createElement('style');
+    pageStyle.textContent = '@media print { @page { size: 80mm auto; margin: 3mm 4mm; } }';
+    document.head.appendChild(pageStyle);
+    var cleaned = false;
+    var cleanup = function () {
+      if (cleaned) return; cleaned = true;
+      area.innerHTML = '';
+      pageStyle.remove();
+    };
+    window.addEventListener('afterprint', cleanup, { once: true });
+    window.print();
+    setTimeout(cleanup, 60000);   // respaldo si el navegador no emite 'afterprint'
+  },
+
   // Formato de impresion elegido ('ticket' 58mm o 'a4'); se recuerda en el dispositivo
   format: (function () { try { return localStorage.getItem('facturatec_print_format') === 'a4' ? 'a4' : 'ticket'; } catch (e) { return 'ticket'; } })(),
 

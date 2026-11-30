@@ -230,6 +230,7 @@ const AvisosManager = {
         '<button class="btn btn-outline btn-sm" style="margin-top:8px" onclick="AvisosManager.saveNotes(\''+id+'\')">Guardar notas</button></div>' +
       invHTML +
       '<div class="detail-actions">' +
+        '<button class="btn btn-outline" onclick="AvisosManager.printTicket(\''+id+'\')">🖨️ Imprimir ticket</button>' +
         '<button class="btn btn-outline" onclick="AvisosManager.openForm(\''+id+'\')">✏️ Editar aviso</button>' +
         (!av.invoiceId
           ? '<button class="btn btn-primary" onclick="AvisosManager.convertToInvoice(\''+id+'\')">🧾 Convertir en Factura</button>'
@@ -394,6 +395,57 @@ const AvisosManager = {
   async changeStatus(id, s) {
     try { await DB.updateAviso(id,{status:s,updatedAt:new Date().toISOString()}); showToast('Estado: '+this.STATUSES[s].label,'success'); this.showDetail(id); }
     catch(e) { showToast('Error al cambiar estado','error'); }
+  },
+
+  // ---- Ticket para la impresora de 80 mm ----
+  _ticketHTML(av) {
+    var e = function (s) { return AvisosManager._esc(s); };
+    var cut = function (s, n) { s = String(s || ''); return s.length > n ? s.slice(0, n - 3) + '...' : s; };
+    var company = (DB.getCompany && DB.getCompany()) || {};
+    var cl = av.client || {}, ap = av.appliance || {}, apt = av.appointment || {}, org = av.origin || {};
+    var st = this.STATUSES[av.status] || this.STATUSES.pending_visit;
+    var dt = /^\d{4}-\d{2}-\d{2}$/.test(apt.date || '') ? new Date(apt.date + 'T12:00:00') : null;
+    var apptTxt = (dt && !isNaN(dt.getTime()))
+      ? dt.toLocaleDateString('es-ES', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' }) + (apt.time ? ' · ' + apt.time : '')
+      : 'Sin cita';
+    var device = [ap.type, ap.brand, ap.model].filter(Boolean).join(' ');
+    var addr = [cl.address, cl.city].filter(Boolean).join(', ');
+    var insurer = (org.type === 'seguradora') ? (org.insurer === 'Otra' ? org.insurerName : org.insurer) : '';
+    return '<style>' + PrintManager.TICKET80_CSS + '</style>' +
+      '<div class="t80">' +
+        (company.name ? '<div class="t-co">' + e(company.name) + '</div>' : '') +
+        '<div class="t-title">AVISO DE REPARACIÓN</div>' +
+        '<div class="t-ref">' + e(PrintManager.shortRef('A', av.id)) + ' · ' + e(st.label) + '</div>' +
+        '<hr class="t-hr">' +
+
+        '<div class="t-lbl">Cliente</div>' +
+        '<div class="t-big">' + e(cl.name || '-') + '</div>' +
+        '<div class="t-txt">Tel: ' + e(cl.phone || '-') + '</div>' +
+        (cl.phone2 ? '<div class="t-txt">Tel 2: ' + e(cl.phone2) + '</div>' : '') +
+        (addr ? '<div class="t-txt">' + e(addr) + '</div>' : '') +
+        '<hr class="t-hr">' +
+
+        '<div class="t-lbl">Aparato</div>' +
+        '<div class="t-big">' + e(device || '-') + '</div>' +
+        (ap.serialNumber ? '<div class="t-txt">N. serie: ' + e(ap.serialNumber) + '</div>' : '') +
+        '<div class="t-lbl" style="margin-top:4pt">Avería</div>' +
+        '<div class="t-txt">' + e(cut(av.description, 600) || '-') + '</div>' +
+        '<hr class="t-hr">' +
+
+        '<div class="t-row"><span>Cita:</span><strong>' + e(apptTxt) + '</strong></div>' +
+        (insurer ? '<div class="t-row"><span>Compañía:</span><strong>' + e(insurer) + '</strong></div>' : '') +
+        (org.insurerRef ? '<div class="t-row"><span>N. siniestro:</span><strong>' + e(org.insurerRef) + '</strong></div>' : '') +
+        '<div class="t-row"><span>Técnico:</span><strong>' + e(av.techName || 'Sin asignar') + '</strong></div>' +
+        '<div class="t-row"><span>Creado:</span><strong>' + e(this._formatDate(av.createdAt)) + '</strong></div>' +
+        (av.notes ? '<hr class="t-hr"><div class="t-lbl">Notas</div><div class="t-txt">' + e(cut(av.notes, 400)) + '</div>' : '') +
+        '<div class="t-cut">- - - - - - - - - - - - - - - - -</div>' +
+      '</div>';
+  },
+
+  printTicket(id) {
+    var av = this.getById(id);
+    if (!av) { showToast('No se encontró el aviso', 'error'); return; }
+    PrintManager.printTicket80(this._ticketHTML(av));
   },
 
   async reassign(id, newTechId) {

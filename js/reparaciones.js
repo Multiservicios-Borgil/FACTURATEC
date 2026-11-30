@@ -355,7 +355,7 @@ const ReparacionesManager = {
     if (problem.length > 220) problem = problem.slice(0, 217) + '...';
     var transfer = this._transfer(r);
     var css =
-      ".rep-label{font-family:'Courier New',Courier,monospace;color:#000;width:100%;max-width:54mm;margin:0 auto;font-size:9pt;line-height:1.3;text-align:left}" +
+      ".rep-label{font-family:'Courier New',Courier,monospace;color:#000;width:100%;max-width:72mm;margin:0 auto;font-size:9pt;line-height:1.3;text-align:left}" +
       ".rep-label *{box-sizing:border-box}" +
       ".rep-label .rl-company{text-align:center;font-size:7.5pt}" +
       ".rep-label .rl-title{text-align:center;font-size:10pt;font-weight:bold;letter-spacing:1px;margin-top:2pt}" +
@@ -400,15 +400,7 @@ const ReparacionesManager = {
   printLabel(arg) {
     var r = (typeof arg === 'string') ? this.getById(arg) : arg;
     if (!r) { showToast('No se encontró la reparación', 'error'); return; }
-    var area = document.getElementById('print-area');
-    if (!area) return;
-    area.innerHTML = this._labelHTML(r);
-    area.style.cssText = "font-family:'Courier New',Courier,monospace;color:#000;background:#fff;width:100%;";
-    var cleaned = false;
-    var cleanup = function () { if (cleaned) return; cleaned = true; area.innerHTML = ''; };
-    window.addEventListener('afterprint', cleanup, { once: true });
-    window.print();
-    setTimeout(cleanup, 60000);   // respaldo si el navegador no emite 'afterprint'
+    PrintManager.printTicket80(this._labelHTML(r));
   },
 
   async reassign(id, techId) {

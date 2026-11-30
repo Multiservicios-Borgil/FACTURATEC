@@ -165,6 +165,7 @@ const InstalacionesManager = {
         '<div class="inst-comments">' + (inst.comments ? self._esc(inst.comments) : '<span style="color:#888">Sin comentarios.</span>') + '</div></div>' +
 
       '<div class="detail-actions">' +
+        '<button class="btn btn-outline" onclick="InstalacionesManager.printTicket(\'' + id + '\')">🖨️ Imprimir ticket</button>' +
         '<button class="btn btn-outline" onclick="InstalacionesManager.openForm(\'' + id + '\')">✏️ Editar instalación</button>' +
         '<button class="btn ' + (isDone ? 'btn-outline' : 'btn-primary') + '" onclick="InstalacionesManager.setStatus(\'' + id + '\', \'' + (isDone ? 'pending' : 'done') + '\')">' +
           (isDone ? '↩️ Marcar como pendiente' : '✅ Marcar como realizada') + '</button>' +
@@ -316,6 +317,40 @@ const InstalacionesManager = {
   // ============================================================
   // ACCIONES
   // ============================================================
+  // ---- Ticket para la impresora de 80 mm ----
+  _ticketHTML(inst) {
+    var e = function (s) { return AvisosManager._esc(s); };
+    var cut = function (s, n) { s = String(s || ''); return s.length > n ? s.slice(0, n - 3) + '...' : s; };
+    var company = (DB.getCompany && DB.getCompany()) || {};
+    var st = this.STATUSES[inst.status] || this.STATUSES.pending;
+    return '<style>' + PrintManager.TICKET80_CSS + '</style>' +
+      '<div class="t80">' +
+        (company.name ? '<div class="t-co">' + e(company.name) + '</div>' : '') +
+        '<div class="t-title">INSTALACIÓN</div>' +
+        '<div class="t-ref">' + e(PrintManager.shortRef('I', inst.id)) + ' · ' + e(st.label) + '</div>' +
+        '<hr class="t-hr">' +
+
+        '<div class="t-lbl">Dirección</div>' +
+        '<div class="t-big">' + e(inst.address || '-') + '</div>' +
+        (inst.city ? '<div class="t-txt">' + e(inst.city) + '</div>' : '') +
+        '<div class="t-txt">Tel: ' + e(inst.phone || '-') + '</div>' +
+        '<hr class="t-hr">' +
+
+        (inst.applianceType ? '<div class="t-lbl">Electrodoméstico</div><div class="t-big">' + e(inst.applianceType) + '</div>' : '') +
+        '<div class="t-row"><span>Programada:</span><strong>' + e(this._formatApt(inst, false)) + '</strong></div>' +
+        '<div class="t-row"><span>Técnico:</span><strong>' + e(inst.techName || 'Sin asignar') + '</strong></div>' +
+        (inst.salesInvoice ? '<div class="t-row"><span>Factura venta:</span><strong>Adjunta</strong></div>' : '') +
+        (inst.comments ? '<hr class="t-hr"><div class="t-lbl">Comentarios</div><div class="t-txt">' + e(cut(inst.comments, 800)) + '</div>' : '') +
+        '<div class="t-cut">- - - - - - - - - - - - - - - - -</div>' +
+      '</div>';
+  },
+
+  printTicket(id) {
+    var inst = this.getById(id);
+    if (!inst) { showToast('No se encontró la instalación', 'error'); return; }
+    PrintManager.printTicket80(this._ticketHTML(inst));
+  },
+
   async reassign(id, techId) {
     var u = (DB.getUsers() || []).find(function (x) { return x.id === techId; });
     if (!u) return;
